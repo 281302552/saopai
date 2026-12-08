@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基金走势</title>
+    <!-- ECharts CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        /* ================================================================
+         * CSS 变量定义 —— 默认暗黑主题（低调克制配色）
+         * 暗色模式为 :root 默认值，亮色通过 [data-theme="light"] 覆盖
+         * ================================================================ */
+        :root {
+            /* 背景色系 */
+            --bg-page: #1e1e28;
+            --bg-card: #2a2a38;
+            --bg-tag: #303040;
+            --bg-input: #24242f;
+            --bg-dropdown: #303040;
+            --bg-toast: #3a3a4a;
+
+            /* 文字色系 */
+            --text-primary: #d0d0d8;
+            --text-secondary: #9898a8;
+            --text-muted: #6e6e7e;
+            --text-toast: #d8d8e0;
+
+            /* 涨跌色系（低调克制，接近中性灰） */
+            --color-up: #b8a898;
+            --color-down: #98a8a8;
+
+            /* 图表与交互色 */
+            --chart-line: #7a95a0;
+            --chart-grid: rgba(140, 150, 165, 0.10);
+            --chart-axis: #787888;
+
+            /* 边框与阴影 */
+            --border-card: #3a3a4a;
+            --border-input: #424255;
+            --border-input-focus: #6a7a8a;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.2);
+
+            /* 图标/按钮 */
+            --icon-color: #808090;
+            --icon-hover: #a8a8b8;
+            --btn-bg: #35354a;
+            --btn-hover: #42425a;
+
+            /* Toast */
+            --toast-border: #525268;
+
+            /* 滚动条 */
+            --scrollbar-thumb: #424255;
+            --scrollbar-track: transparent;
+        }
+
+        /* 亮色主题变量覆盖 */
+        [data-theme="light"] {
+            --bg-page: #f0f0f2;
+            --bg-card: #fafafa;
+            --bg-tag: #e8e8ec;
+            --bg-input: #ffffff;
+            --bg-dropdown: #fafafa;
+            --bg-toast: #444450;
+
+            --text-primary: #555555;
+            --text-secondary: #909090;
+            --text-muted: #b0b0b0;
+            --text-toast: #e0e0e0;
+
+            --color-up: #8b7a6e;
+            --color-down: #6e7a7a;
+
+            --chart-line: #78909c;
+            --chart-grid: rgba(140, 150, 160, 0.06);
+            --chart-axis: #b0b0b8;
+
+            --border-card: #e8e8ec;
+            --border-input: #d8d8e0;
+            --border-input-focus: #9aa0b0;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+
+            --icon-color: #a0a0b0;
+            --icon-hover: #707080;
+            --btn-bg: #e8e8ec;
+            --btn-hover: #dcdce4;
+
+            --toast-border: #555568;
+            --scrollbar-thumb: #c0c0cc;
+        }
+
+        /* ================================================================
+         * 全局基础重置与排版
+         * ================================================================ */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+            font-size: 13px;
+            font-weight: 400;
+            color: var(--text-primary);
+            background-color: var(--bg-page);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--icon-color); }
+
+        /* ================================================================
+         * 页面主体布局
+         * ================================================================ */
+        .app-container {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 24px 20px 40px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ================================================================
+         * 顶部控制栏
+         * ================================================================ */
+        .header-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            height: 40px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+
+        /* 标题 —— 极低调 */
+        .header-title {
+            font-size: 13px;
+            font-weight: 400;
+            color: var(--text-muted);
+            white-space: nowrap;
+            letter-spacing: 0.5px;
+            user-select: none;
+        }
+
+        /* 搜索输入框 */
+        .search-wrapper {
+            position: relative;
+            flex: 1;
+            max-width: 200px;
+        }
+        .search-input {
+            width: 100%;
+            height: 34px;
+            padding: 0 12px;
+            font-size: 13px;
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            color: var(--text-primary);
+            background: var(--bg-input);
+            border: 1px solid var(--border-input);
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.2s ease, background-color 0.3s ease;
+            letter-spacing: 1px;
+        }
+        .search-input::placeholder {
+            color: var(--text-muted);
+            letter-spacing: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        }
+        .search-input:focus {
+            border-color: var(--border-input-focus);
+        }
+
+        /* 按钮通用样式 */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 34px;
+            padding: 0 14px;
+            font-size: 12px;
+            font-weight: 400;
+            color: var(--text-secondary);
+            background: var(--btn-bg);
+            border: 1px solid var(--border-input);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .btn:hover {
+            background: var(--btn-hover);
+            color: var(--text-primary);
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        /* 图标按钮 */
+        .btn-icon {
+            width: 34px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: var(--icon-color);
+            font-size: 16px;
+        }
+        .btn-icon:hover {
+            color: var(--icon-hover);
+            background: transparent;
+        }
+        .btn-icon.active {
+            color: #8090a0;
+        }
+
+        /* ================================================================
+         * 历史标签区域
+         * ================================================================ */
+        .history-tags-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 16px;
+            min-height: 0;
+            flex-shrink: 0;
+        }
+        .history-tags-area:empty {
+            display: none;
+        }
+
+        .history-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            background: var(--bg-tag);
+            border: 1px solid transparent;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            max-width: 140px;
+            line-height: 1.4;
+            user-select: none;
+        }
+        .history-tag:hover {
+            border-color: var(--border-input-focus);
+            color: var(--text-primary);
+        }
+        .history-tag .tag-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100px;
+        }
+        .history-tag .tag-remove {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            font-size: 10px;
+            line-height: 1;
+            color: var(--text-muted);
+            border-radius: 50%;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+        .history-tag .tag-remove:hover {
+            color: #c07070;
+            background: rgba(192, 112, 112, 0.15);
+        }
+
+        /* ================================================================
+         * 基金卡片区域
+         * ================================================================ */
+        .cards-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex: 1;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+            text-align: center;
+            flex: 1;
+        }
+        .empty-state .empty-icon {
+            font-size: 40px;
+            margin-bottom: 12px;
+            opacity: 0.3;
+        }
+        .empty-state .empty-text {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .empty-state .empty-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            opacity: 0.6;
+        }
+
+        /* ================================================================
+         * 单张基金卡片
+         * ================================================================ */
+        .fund-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow-card);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* 卡片头部（始终可见） */
+        .card-header {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            gap: 10px;
+            cursor: default;
+        }
+        .card-header .fund-name {
+            flex: 1;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+        }
+        .card-header .fund-code {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--text-muted);
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+            flex-shrink: 0;
+        }
+
+        /* 卡片头部按钮组 */
+        .card-actions {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .card-action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border: none;
+            background: transparent;
+            color: var(--icon-color);
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 13px;
+            transition: all 0.15s ease;
+        }
+        .card-action-btn:hover {
+            color: var(--icon-hover);
+            background: var(--btn-bg);
+        }
+        .card-action-btn.collapse-btn {
+            font-size: 10px;
+            transition: transform 0.2s ease;
+        }
+        .fund-card.collapsed .card-action-btn.collapse-btn {
+            transform: rotate(-90deg);
+        }
+        .card-action-btn.close-btn:hover {
+            color: #c07070;
+            background: rgba(192, 112, 112, 0.1);
+        }
+
+        /* 卡片信息行（始终可见） */
+        .card-info-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0;
+            padding: 4px 14px 10px;
+            font-size: 12px;
+        }
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .info-item .info-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+        .info-item .info-value {
+            font-size: 13px;
+            font-weight: 400;
+            color: var(--text-primary);
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+            letter-spacing: 0.3px;
+        }
+        .info-item .info-value.up {
+            color: var(--color-up);
+        }
+        .info-item .info-value.down {
+            color: var(--color-down);
+        }
+        .info-item .info-value .arrow {
+            font-size: 11px;
+            margin-right: 1px;
+        }
+
+        /* 走势图区域（可折叠/可隐藏） */
+        .chart-wrapper {
+            overflow: hidden;
+            max-height: 240px;
+            transition: max-height 0.25s ease;
+        }
+        .chart-container {
+            width: 100%;
+            height: 220px;
+            padding: 0 4px 4px 0;
+        }
+        .fund-card.collapsed .chart-wrapper {
+            max-height: 0;
+        }
+        .stealth-active .chart-wrapper {
+            max-height: 0 !important;
+            transition: max-height 0.25s ease;
+        }
+
+        /* ================================================================
+         * Toast 轻提示
+         * ================================================================ */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .toast {
+            padding: 8px 20px;
+            font-size: 12px;
+            color: var(--text-toast);
+            background: var(--bg-toast);
+            border: 1px solid var(--toast-border);
+            border-radius: 6px;
+            opacity: 0;
+            transform: translateY(-8px);
+            transition: all 0.25s ease;
+            pointer-events: auto;
+            white-space: nowrap;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .toast.error {
+            border-color: rgba(192, 112, 112, 0.3);
+        }
+
+        /* ================================================================
+         * 响应式适配
+         * ================================================================ */
+        @media (max-width: 500px) {
+            .app-container {
+                padding: 16px 12px 32px;
+            }
+            .header-bar {
+                gap: 8px;
+            }
+            .search-wrapper {
+                max-width: 140px;
+            }
+            .card-info-row {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 6px 0;
+                padding: 4px 10px 10px;
+            }
+            .card-header {
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            .fund-card .fund-name {
+                font-size: 12px;
+            }
+            .info-item .info-value {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast 容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- 主应用容器 -->
+    <div class="app-container" id="appContainer">
+        <!-- 顶部控制栏 -->
+        <div class="header-bar">
+            <span class="header-title">走势</span>
+            <div class="search-wrapper">
+                <input
+                    type="text"
+                    class="search-input"
+                    id="searchInput"
+                    placeholder="基金代码"
+                    maxlength="6"
+                    autocomplete="off"
+                />
+            </div>
+            <button class="btn" id="addBtn" title="添加基金 (Enter)">添加</button>
+            <button class="btn-icon" id="themeToggleBtn" title="亮色模式">◐</button>
+            <button class="btn-icon" id="stealthToggleBtn" title="摸鱼模式">◎</button>
+        </div>
+
+        <!-- 历史标签区域 -->
+        <div class="history-tags-area" id="historyTags"></div>
+
+        <!-- 基金卡片容器 -->
+        <div class="cards-container" id="cardsContainer">
+            <div class="empty-state" id="emptyState">
+                <span class="empty-icon">◈</span>
+                <span class="empty-text">输入基金代码，如 000001</span>
+                <span class="empty-hint">支持同时查看多只基金</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // @AI-BEGIN-chengyu01.wei - 基金走势查看器核心逻辑（搜索/标签/卡片/图表/轮询/摸鱼）
+    (function() {
+        'use strict';
+
+        // ================================================================
+        // 全局配置
+        // ================================================================
+        const CONFIG = {
+            POLL_INTERVAL: 60 * 1000,           // 轮询间隔 60s
+            MAX_DATA_POINTS: 400,                // 单个基金估值点上限
+            FUND_NAME_MAX_LEN: 10,               // 标签名称最大字数
+            // 多数据源配置（按优先级排序）
+            // 源1：东方财富基金实时估值（数据与支付宝/蚂蚁财富一致）
+            API_EASTMONEY_GZ: 'https://push2.eastmoney.com/api/qt/stock/get',
+            // 源2：天天基金 JSONP 接口（备选降级）
+            API_TIANTIAN: 'https://fundgz.1234567.com.cn/js/',
+            // 源3：东方财富基金详情 JSONP（用于获取历史净值走势）
+            API_EASTMONEY_HISTORY: 'https://fund.eastmoney.com/pingzhongdata/',
+            STORAGE_KEYS: {
+                FUND_HISTORY: 'fundHistory',     // 历史基金 [{code, name}]
+                ACTIVE_FUNDS: 'activeFunds',     // 当前展示的基金代码数组
+                DATA_POINTS: 'fundDataPoints',   // 估值点缓存 {code: [{time, value}]}
+                THEME: 'themePreference',        // 主题 "dark" | "light"
+                STEALTH: 'stealthMode',          // 摸鱼模式开关
+                COLLAPSED: 'collapsedFunds'      // 已折叠基金代码数组
+            }
+        };
+
+        // ================================================================
+        // 运行时状态
+        // ================================================================
+        let activeFunds = [];           // 当前展示的基金代码数组
+        let activeFundsSet = new Set(); // 用于 O(1) 去重
+        let fundDataCache = {};         // {code: {name, dwjz, gsz, gszzl, gztime, ...}}
+        let fundDataPoints = {};        // {code: [{time, value}]}
+        let chartInstances = {};        // {code: echartsInstance}
+        let collapsedSet = new Set();   // 已折叠基金代码集合
+        let pollTimer = null;           // 轮询定时器
+        let stealthMode = false;        // 摸鱼模式开关
+
+        // ================================================================
+        // DOM 引用缓存
+        // ================================================================
+        const DOM = {
+            get searchInput()  { return document.getElementById('searchInput'); },
+            get addBtn()       { return document.getElementById('addBtn'); },
+            get themeBtn()     { return document.getElementById('themeToggleBtn'); },
+            get stealthBtn()   { return document.getElementById('stealthToggleBtn'); },
+            get historyTags()  { return document.getElementById('historyTags'); },
+            get cardsContainer(){ return document.getElementById('cardsContainer'); },
+            get emptyState()   { return document.getElementById('emptyState'); },
+            get toastContainer(){ return document.getElementById('toastContainer'); },
+            get html()         { return document.documentElement; }
+        };
+
+        // ================================================================
+        // 工具函数：localStorage 安全读写
+        // ================================================================
+        function loadFromStorage(key, defaultValue) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : defaultValue;
+            } catch (e) {
+                console.warn('[Storage] 读取失败:', key, e);
+                return defaultValue;
+            }
+        }
+
+        function saveToStorage(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch (e) {
+                console.warn('[Storage] 写入失败:', key, e);
+            }
+        }
+
+        // ================================================================
+        // Toast 轻提示
+        // ================================================================
+        function showToast(message, type) {
+            var toast = document.createElement('div');
+            toast.className = 'toast' + (type === 'error' ? ' error' : '');
+            toast.textContent = message;
+            DOM.toastContainer.appendChild(toast);
+
+            // 强制回流后添加show类触发动画
+            void toast.offsetWidth;
+            toast.classList.add('show');
+
+            // 2s 后移除
+            setTimeout(function() {
+                toast.classList.remove('show');
+                toast.addEventListener('transitionend', function() {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, { once: true });
+                // 兜底清理
+                setTimeout(function() {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 300);
+            }, 2000);
+        }
+
+        // ================================================================
+        // 空状态切换
+        // ================================================================
+        function updateEmptyState() {
+            if (DOM.emptyState) {
+                DOM.emptyState.style.display = activeFunds.length === 0 ? '' : 'none';
+            }
+        }
+
+        // ================================================================
+        // 数据请求模块 —— 多数据源降级策略
+        // 优先级：东方财富实时估值 > 天天基金 JSONP
+        // ================================================================
+
+        /**
+         * 数据源1：东方财富实时行情接口（与支付宝/蚂蚁财富数据源一致）
+         * 使用 JSONP 方式绕过跨域限制
+         * 返回标准化数据格式：{name, dwjz, gsz, gszzl, gztime}
+         */
+        function fetchFromEastMoney(code) {
+            return new Promise(function(resolve, reject) {
+                // 基金代码需要加市场前缀：沪市 1，深市 0
+                // 通过首字母判断：1/5 开头为沪市，其余为深市
+                var secid = (code.charAt(0) === '1' || code.charAt(0) === '5')
+                    ? '1.' + code   // 沪市基金
+                    : '0.' + code;  // 深市基金
+
+                var callbackName = 'jQuery' + Date.now() + '_' + Math.random().toString(36).substr(2, 8);
+                var script = document.createElement('script');
+                var resolved = false;
+
+                function cleanup() {
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    delete window[callbackName];
+                }
+
+                var timeoutId = setTimeout(function() {
+                    if (!resolved) {
+                        resolved = true;
+                        cleanup();
+                        reject(new Error('东方财富接口超时'));
+                    }
+                }, 8000);
+
+                window[callbackName] = function(result) {
+                    if (resolved) return;
+                    resolved = true;
+                    clearTimeout(timeoutId);
+                    cleanup();
+
+                    try {
+                        if (result && result.data) {
+                            var d = result.data;
+                            // 东方财富返回的字段：
+                            // f58 = 基金名称, f60 = 最新净值, f43 = 实时估值
+                            // f169 = 涨跌幅(%), f170 = 涨跌额, f124 = 更新时间戳
+                            var name = d.f58 || '';
+                            var gsz = d.f43;      // 实时估值（当前价格）
+                            var dwjz = d.f60;      // 最新净值（昨收）
+                            var gszzl = d.f169;    // 涨跌幅
+
+                            // 如果接口未返回数据（可能非交易时段或代码无效）
+                            if (!name) {
+                                reject(new Error('东方财富未返回该基金数据'));
+                                return;
+                            }
+
+                            // 格式化时间
+                            var gztime = '--';
+                            if (d.f124) {
+                                var t = new Date(d.f124);
+                                gztime = String(t.getHours()).padStart(2, '0') + ':' +
+                                         String(t.getMinutes()).padStart(2, '0') + ':' +
+                                         String(t.getSeconds()).padStart(2, '0');
+                            } else if (d.f86) {
+                                // f86 有时是时间字符串
+                                gztime = String(d.f86);
+                            }
+
+                            // 标准化为统一数据格式
+                            resolve({
+                                name: name,
+                                code: code,
+                                dwjz: String(dwjz || '--'),
+                                gsz: String(gsz || '--'),
+                                gszzl: String(gszzl || '0'),
+                                gztime: gztime,
+                                source: 'eastmoney'
+                            });
+                        } else {
+                            reject(new Error('东方财富返回数据异常'));
+                        }
+                    } catch (e) {
+                        reject(new Error('东方财富数据解析失败'));
+                    }
+                };
+
+                script.onerror = function() {
+                    if (!resolved) {
+                        resolved = true;
+                        clearTimeout(timeoutId);
+                        cleanup();
+                        reject(new Error('东方财富网络请求失败'));
+                    }
+                };
+
+                // 东方财富行情 JSONP 接口
+                // fields: f43(实时价), f44(最高), f45(最低), f46(开盘), f47(成交量),
+                //         f58(名称), f60(昨收/净值), f169(涨跌幅), f170(涨跌额), f124(时间戳)
+                var fields = 'f43,f44,f45,f46,f47,f48,f50,f51,f52,f57,f58,f60,f116,f117,f124,f161,f162,f167,f169,f170,f171';
+                script.src = CONFIG.API_EASTMONEY_GZ +
+                    '?cb=' + callbackName +
+                    '&secid=' + secid +
+                    '&ut=fa5fd1943c7b386f172d6893dbbdf91c' +
+                    '&fields=' + fields +
+                    '&invt=2' +
+                    '&fltt=2' +
+                    '&_=' + Date.now();
+
+                document.head.appendChild(script);
+            });
+        }
+
+        /**
+         * 数据源2：天天基金 JSONP 接口（备选降级）
+         * 覆盖范围：主要覆盖开放式公募基金
+         * 返回标准化数据格式：{name, dwjz, gsz, gszzl, gztime}
+         */
+        function fetchFromTianTian(code) {
+            return new Promise(function(resolve, reject) {
+                var script = document.createElement('script');
+                var resolved = false;
+
+                function cleanup() {
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    window.jsonpgz = origJsonpgz;
+                }
+
+                var timeoutId = setTimeout(function() {
+                    if (!resolved) {
+                        resolved = true;
+                        cleanup();
+                        reject(new Error('天天基金接口超时'));
+                    }
+                }, 8000);
+
+                var origJsonpgz = window.jsonpgz;
+                window.jsonpgz = function(data) {
+                    if (resolved) return;
+                    resolved = true;
+                    clearTimeout(timeoutId);
+                    cleanup();
+
+                    if (data && data.name) {
+                        resolve({
+                            name: data.name,
+                            code: data.fundcode || code,
+                            dwjz: String(data.dwjz || '--'),
+                            gsz: String(data.gsz || '--'),
+                            gszzl: String(data.gszzl || '0'),
+                            gztime: data.gztime || '--',
+                            source: 'tiantian'
+                        });
+                    } else {
+                        reject(new Error('天天基金未返回该基金数据'));
+                    }
+                };
+
+                script.onerror = function() {
+                    if (!resolved) {
+                        resolved = true;
+                        clearTimeout(timeoutId);
+                        cleanup();
+                        reject(new Error('天天基金网络请求失败'));
+                    }
+                };
+
+                script.src = CONFIG.API_TIANTIAN + code + '.js?rt=' + Date.now();
+                document.head.appendChild(script);
+            });
+        }
+
+        /**
+         * 获取历史净值走势数据（东方财富 JSONP 接口）
+         * 用于初始加载时获取完整的净值历史曲线
+         */
+        function fetchHistoryNetValue(code) {
+            return new Promise(function(resolve) {
+                var callbackName = 'f_' + code + '_' + Date.now();
+                var script = document.createElement('script');
+
+                var timeoutId = setTimeout(function() {
+                    cleanup();
+                    resolve([]);
+                }, 10000);
+
+                function cleanup() {
+                    clearTimeout(timeoutId);
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    delete window[callbackName];
+                }
+
+                window[callbackName] = function(data) {
+                    cleanup();
+                    try {
+                        var points = [];
+                        if (data && data.DataLSJZList && data.DataLSJZList.length > 0) {
+                            var list = data.DataLSJZList;
+                            // 取最近 60 个交易日的净值数据
+                            var start = Math.max(0, list.length - 60);
+                            for (var i = start; i < list.length; i++) {
+                                var item = list[i];
+                                var date = (item.FSRQ || '').replace(/-/g, '');
+                                // 格式化为 MM-DD
+                                var displayDate = date.length >= 8
+                                    ? date.substring(4, 6) + '-' + date.substring(6, 8)
+                                    : date;
+                                var nav = parseFloat(item.DWJZ || item.LJJZ);
+                                if (!isNaN(nav) && nav > 0) {
+                                    points.push({ time: displayDate, value: nav });
+                                }
+                            }
+                        }
+                        resolve(points);
+                    } catch (e) {
+                        console.warn('[History] 历史净值解析失败:', code, e);
+                        resolve([]);
+                    }
+                };
+
+                script.onerror = function() {
+                    cleanup();
+                    resolve([]);
+                };
+
+                script.src = CONFIG.API_EASTMONEY_HISTORY + code + '.js?' +
+                    'callback=' + callbackName + '&_=' + Date.now();
+                document.head.appendChild(script);
+            });
+        }
+
+        /**
+         * 统一基金数据查询入口 —— 多数据源自动降级
+         * 1. 先尝试东方财富接口（与支付宝数据一致）
+         * 2. 失败则降级到天天基金接口
+         * 3. 同时拉取历史净值数据用于走势图
+         */
+        function fetchFund(code) {
+            // 尝试东方财富接口
+            return fetchFromEastMoney(code).catch(function(eastErr) {
+                console.warn('[Fund] 东方财富接口失败，尝试天天基金降级:', eastErr.message);
+                // 降级到天天基金
+                return fetchFromTianTian(code);
+            });
+        }
+
+        // ================================================================
+        // 历史标签模块
+        // ================================================================
+        function getFundHistory() {
+            return loadFromStorage(CONFIG.STORAGE_KEYS.FUND_HISTORY, []);
+        }
+
+        function saveFundHistory(history) {
+            // 去重：按 code 去重，保留最新的在前
+            var seen = new Set();
+            var deduped = [];
+            for (var i = 0; i < history.length; i++) {
+                if (!seen.has(history[i].code)) {
+                    seen.add(history[i].code);
+                    deduped.push(history[i]);
+                }
+            }
+            // 限制最多 20 条
+            if (deduped.length > 20) deduped = deduped.slice(0, 20);
+            saveToStorage(CONFIG.STORAGE_KEYS.FUND_HISTORY, deduped);
+            return deduped;
+        }
+
+        function addToHistory(code, name) {
+            var history = getFundHistory();
+            // 移除同 code 的旧记录
+            history = history.filter(function(item) { return item.code !== code; });
+            // 插入到最前面
+            history.unshift({ code: code, name: name });
+            saveFundHistory(history);
+            renderHistoryTags();
+        }
+
+        function removeFromHistory(index) {
+            var history = getFundHistory();
+            if (index >= 0 && index < history.length) {
+                history.splice(index, 1);
+                saveFundHistory(history);
+                renderHistoryTags();
+            }
+        }
+
+        function renderHistoryTags() {
+            var history = getFundHistory();
+            var container = DOM.historyTags;
+            container.innerHTML = '';
+
+            if (history.length === 0) return;
+
+            for (var i = 0; i < history.length; i++) {
+                (function(idx) {
+                    var item = history[idx];
+                    var tag = document.createElement('span');
+                    tag.className = 'history-tag';
+                    tag.title = item.name + ' (' + item.code + ')';
+
+                    var nameSpan = document.createElement('span');
+                    nameSpan.className = 'tag-name';
+                    // 截断名称，最多10字
+                    var displayName = item.name;
+                    if (displayName.length > CONFIG.FUND_NAME_MAX_LEN) {
+                        displayName = displayName.substring(0, CONFIG.FUND_NAME_MAX_LEN) + '...';
+                    }
+                    nameSpan.textContent = displayName;
+
+                    var removeBtn = document.createElement('span');
+                    removeBtn.className = 'tag-remove';
+                    removeBtn.textContent = '×';
+                    removeBtn.title = '删除此记录';
+                    removeBtn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        removeFromHistory(idx);
+                    });
+
+                    tag.appendChild(nameSpan);
+                    tag.appendChild(removeBtn);
+
+                    // 点击标签等同于搜索
+                    tag.addEventListener('click', function() {
+                        addFund(item.code);
+                    });
+
+                    container.appendChild(tag);
+                })(i);
+            }
+        }
+
+        // ================================================================
+        // 添加基金 —— 校验 + 去重 + 请求 + 渲染
+        // ================================================================
+        function addFund(code) {
+            // 1. 格式校验
+            code = (code || '').trim();
+            if (!/^\d{6}$/.test(code)) {
+                showToast('请输入6位数字基金代码', 'error');
+                return;
+            }
+
+            // 2. 去重检查
+            if (activeFundsSet.has(code)) {
+                showToast('该基金已在列表中');
+                return;
+            }
+
+            // 3. 发起请求
+            showToast('正在查询 ' + code + ' ...');
+            fetchFund(code).then(function(data) {
+                // 再次校验去重（防止并发添加）
+                if (activeFundsSet.has(code)) {
+                    showToast('该基金已在列表中');
+                    return;
+                }
+
+                // 4. 存储基金数据
+                fundDataCache[code] = data;
+
+                // 5. 添加到活跃列表
+                activeFunds.push(code);
+                activeFundsSet.add(code);
+                saveToStorage(CONFIG.STORAGE_KEYS.ACTIVE_FUNDS, activeFunds);
+
+                // 6. 初始化估值点（从接口数据中获取当前时间和估值）
+                if (!fundDataPoints[code]) {
+                    fundDataPoints[code] = [];
+                }
+                var now = new Date();
+                var timeStr = String(now.getHours()).padStart(2, '0') + ':' +
+                              String(now.getMinutes()).padStart(2, '0');
+                var gsz = parseFloat(data.gsz);
+                if (!isNaN(gsz) && gsz > 0) {
+                    fundDataPoints[code].push({ time: timeStr, value: gsz });
+                    // 限制数据点数量
+                    while (fundDataPoints[code].length > CONFIG.MAX_DATA_POINTS) {
+                        fundDataPoints[code].shift();
+                    }
+                }
+                saveToStorage(CONFIG.STORAGE_KEYS.DATA_POINTS, fundDataPoints);
+
+                // 7. 添加到历史
+                addToHistory(code, data.name);
+
+                // 8. 渲染卡片
+                createFundCard(code, data);
+                updateEmptyState();
+                showToast(data.name + ' 已添加');
+
+                // 9. 拉取历史净值数据用于走势图
+                fetchHistoryNetValue(code).then(function(historyPoints) {
+                    if (historyPoints && historyPoints.length > 0) {
+                        // 将历史净值点合并到 fundDataPoints 的前面
+                        var currentPoints = fundDataPoints[code] || [];
+                        var merged = historyPoints.concat(currentPoints);
+                        // 去重：同一天的数据点只保留最新的
+                        var seen = new Set();
+                        var deduped = [];
+                        for (var i = merged.length - 1; i >= 0; i--) {
+                            if (!seen.has(merged[i].time)) {
+                                seen.add(merged[i].time);
+                                deduped.unshift(merged[i]);
+                            }
+                        }
+                        while (deduped.length > CONFIG.MAX_DATA_POINTS) {
+                            deduped.shift();
+                        }
+                        fundDataPoints[code] = deduped;
+                        saveToStorage(CONFIG.STORAGE_KEYS.DATA_POINTS, fundDataPoints);
+                        // 刷新图表
+                        initChart(code);
+                    }
+                }).catch(function() {
+                    // 历史数据获取失败不影响主流程
+                });
+
+                // 10. 如果没有定时器则启动
+                if (!pollTimer) {
+                    startPolling();
+                }
+            }).catch(function(err) {
+                showToast(err.message || '查询失败', 'error');
+                console.error('[Fund] 查询失败:', code, err);
+            });
+        }
+
+        // ================================================================
+        // 渲染基金卡片
+        // ================================================================
+        function createFundCard(code, data) {
+            var card = document.createElement('div');
+            card.className = 'fund-card';
+            card.setAttribute('data-code', code);
+
+            // 如果有折叠状态
+            if (collapsedSet.has(code)) {
+                card.classList.add('collapsed');
+            }
+
+            // ---- 构建卡片 HTML ----
+            var gsz = parseFloat(data.gsz) || 0;
+            var dwjz = parseFloat(data.dwjz) || 0;
+            var gszzl = parseFloat(data.gszzl) || 0;
+            var isUp = gszzl > 0;
+            var isDown = gszzl < 0;
+            var arrow = isUp ? '▲' : (isDown ? '▼' : '');
+            var changeClass = isUp ? 'up' : (isDown ? 'down' : '');
+
+            card.innerHTML =
+                '<div class="card-header">' +
+                    '<span class="fund-name">' + escapeHtml(data.name) + '</span>' +
+                    '<span class="fund-code">' + code + '</span>' +
+                    '<div class="card-actions">' +
+                        '<button class="card-action-btn collapse-btn" title="折叠/展开">▼</button>' +
+                        '<button class="card-action-btn close-btn" title="移除">×</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="card-info-row">' +
+                    '<div class="info-item">' +
+                        '<span class="info-label">最新净值</span>' +
+                        '<span class="info-value">' + (dwjz > 0 ? dwjz.toFixed(4) : '--') + '</span>' +
+                    '</div>' +
+                    '<div class="info-item">' +
+                        '<span class="info-label">实时估值</span>' +
+                        '<span class="info-value">' + (gsz > 0 ? gsz.toFixed(4) : '--') + '</span>' +
+                    '</div>' +
+                    '<div class="info-item">' +
+                        '<span class="info-label">涨跌幅</span>' +
+                        '<span class="info-value ' + changeClass + '">' +
+                            '<span class="arrow">' + arrow + '</span>' +
+                            (gszzl !== 0 ? Math.abs(gszzl).toFixed(2) + '%' : '0.00%') +
+                        '</span>' +
+                    '</div>' +
+                    '<div class="info-item">' +
+                        '<span class="info-label">更新时间</span>' +
+                        '<span class="info-value">' + (data.gztime || '--') + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="chart-wrapper">' +
+                    '<div class="chart-container" id="chart-' + code + '"></div>' +
+                '</div>';
+
+            // 插入到卡片容器中
+            DOM.cardsContainer.appendChild(card);
+
+            // ---- 绑定事件 ----
+            var collapseBtn = card.querySelector('.collapse-btn');
+            var closeBtn = card.querySelector('.close-btn');
+
+            collapseBtn.addEventListener('click', function() {
+                toggleCardCollapse(code, card);
+            });
+
+            closeBtn.addEventListener('click', function() {
+                removeCard(code, card);
+            });
+
+            // ---- 初始化 ECharts ----
+            // 等 DOM 渲染完成后初始化图表
+            requestAnimationFrame(function() {
+                initChart(code);
+            });
+        }
+
+        // ================================================================
+        // 折叠/展开切换
+        // ================================================================
+        function toggleCardCollapse(code, card) {
+            if (!card) {
+                card = DOM.cardsContainer.querySelector('.fund-card[data-code="' + code + '"]');
+            }
+            if (!card) return;
+
+            var isCollapsed = card.classList.toggle('collapsed');
+
+            if (isCollapsed) {
+                collapsedSet.add(code);
+            } else {
+                collapsedSet.delete(code);
+                // 展开后需要 ECharts resize
+                requestAnimationFrame(function() {
+                    if (chartInstances[code]) {
+                        chartInstances[code].resize();
+                    }
+                });
+            }
+
+            // 持久化折叠状态
+            saveToStorage(CONFIG.STORAGE_KEYS.COLLAPSED, Array.from(collapsedSet));
+        }
+
+        // ================================================================
+        // 移除卡片
+        // ================================================================
+        function removeCard(code, card) {
+            if (!card) {
+                card = DOM.cardsContainer.querySelector('.fund-card[data-code="' + code + '"]');
+            }
+            if (!card) return;
+
+            // 销毁 ECharts 实例
+            if (chartInstances[code]) {
+                chartInstances[code].dispose();
+                delete chartInstances[code];
+            }
+
+            // 从 DOM 移除
+            card.parentNode.removeChild(card);
+
+            // 清理数据
+            var idx = activeFunds.indexOf(code);
+            if (idx !== -1) {
+                activeFunds.splice(idx, 1);
+            }
+            activeFundsSet.delete(code);
+            collapsedSet.delete(code);
+            delete fundDataCache[code];
+
+            // 持久化
+            saveToStorage(CONFIG.STORAGE_KEYS.ACTIVE_FUNDS, activeFunds);
+            saveToStorage(CONFIG.STORAGE_KEYS.COLLAPSED, Array.from(collapsedSet));
+
+            updateEmptyState();
+
+            // 如果没有活跃基金了，停止轮询
+            if (activeFunds.length === 0 && pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+        }
+
+        // ================================================================
+        // ECharts 图表初始化与更新
+        // ================================================================
+        function initChart(code) {
+            var container = document.getElementById('chart-' + code);
+            if (!container) return;
+
+            // 如果已有实例则先销毁
+            if (chartInstances[code]) {
+                chartInstances[code].dispose();
+            }
+
+            var chart = echarts.init(container);
+            chartInstances[code] = chart;
+
+            var points = fundDataPoints[code] || [];
+            var times = [];
+            var values = [];
+            for (var i = 0; i < points.length; i++) {
+                times.push(points[i].time);
+                values.push(points[i].value);
+            }
+
+            // 获取当前主题的图表颜色
+            var isDark = DOM.html.getAttribute('data-theme') !== 'light';
+            var chartLineColor = isDark ? '#7a95a0' : '#78909c';
+            var chartGridColor = isDark ? 'rgba(140,150,165,0.08)' : 'rgba(140,150,160,0.04)';
+            var chartAxisColor = isDark ? '#787888' : '#b0b0b8';
+            var chartTextColor = isDark ? '#9898a8' : '#909090';
+
+            var option = {
+                grid: {
+                    left: 40,
+                    right: 12,
+                    top: 10,
+                    bottom: 24
+                },
+                xAxis: {
+                    type: 'category',
+                    data: times,
+                    axisLine: { lineStyle: { color: chartGridColor } },
+                    axisTick: { show: false },
+                    axisLabel: {
+                        color: chartAxisColor,
+                        fontSize: 10,
+                        interval: 'auto',
+                        rotate: 0
+                    },
+                    splitLine: { show: false }
+                },
+                yAxis: {
+                    type: 'value',
+                    scale: true,
+                    axisLine: { show: false },
+                    axisTick: { show: false },
+                    axisLabel: {
+                        color: chartAxisColor,
+                        fontSize: 10,
+                        formatter: function(v) { return v.toFixed(2); }
+                    },
+                    splitLine: {
+                        lineStyle: { color: chartGridColor, type: 'dashed' }
+                    }
+                },
+                series: [{
+                    type: 'line',
+                    data: values,
+                    smooth: true,
+                    symbol: 'none',
+                    lineStyle: {
+                        color: chartLineColor,
+                        width: 1.5
+                    },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: isDark ? 'rgba(122,149,160,0.15)' : 'rgba(120,144,156,0.1)' },
+                            { offset: 1, color: 'rgba(0,0,0,0)' }
+                        ])
+                    },
+                    animation: false,
+                    silent: true
+                }],
+                tooltip: {
+                    trigger: 'axis',
+                    backgroundColor: isDark ? '#303040' : '#fafafa',
+                    borderColor: isDark ? '#525268' : '#d8d8e0',
+                    textStyle: {
+                        color: isDark ? '#d0d0d8' : '#555555',
+                        fontSize: 11
+                    },
+                    formatter: function(params) {
+                        var p = params[0];
+                        return p.axisValue + '<br/>估值: <b>' + p.value.toFixed(4) + '</b>';
+                    }
+                }
+            };
+
+            chart.setOption(option);
+        }
+
+        function appendChartPoint(code, time, value) {
+            var chart = chartInstances[code];
+            if (!chart) return;
+
+            chart.appendData({
+                seriesIndex: 0,
+                data: [[time, value]]
+            });
+
+            // 限制数据点
+            if (fundDataPoints[code] && fundDataPoints[code].length > CONFIG.MAX_DATA_POINTS) {
+                fundDataPoints[code].shift();
+                // ECharts appendData 不会自动移除，需要重新 setOption 或使用 shift
+                // 简单处理：超限时重建图表
+                if (fundDataPoints[code].length > CONFIG.MAX_DATA_POINTS + 50) {
+                    initChart(code);
+                }
+            }
+        }
+
+        // ================================================================
+        // 定时轮询 —— 更新所有活跃基金的实时数据
+        // ================================================================
+        function startPolling() {
+            if (pollTimer) return;
+            pollTimer = setInterval(pollAllFunds, CONFIG.POLL_INTERVAL);
+        }
+
+        function pollAllFunds() {
+            if (activeFunds.length === 0) return;
+
+            var codes = activeFunds.slice(); // 复制一份防止迭代中修改
+            for (var i = 0; i < codes.length; i++) {
+                (function(code) {
+                    fetchFund(code).then(function(data) {
+                        if (!activeFundsSet.has(code)) return; // 已被移除
+                        updateCardFromPoll(code, data);
+                    }).catch(function(err) {
+                        console.warn('[Poll] 轮询失败:', code, err.message);
+                    });
+                })(codes[i]);
+            }
+        }
+
+        function updateCardFromPoll(code, data) {
+            // 更新内存缓存
+            fundDataCache[code] = data;
+
+            // 更新卡片 DOM
+            var card = DOM.cardsContainer.querySelector('.fund-card[data-code="' + code + '"]');
+            if (!card) return;
+
+            var gsz = parseFloat(data.gsz) || 0;
+            var dwjz = parseFloat(data.dwjz) || 0;
+            var gszzl = parseFloat(data.gszzl) || 0;
+            var isUp = gszzl > 0;
+            var isDown = gszzl < 0;
+            var arrow = isUp ? '▲' : (isDown ? '▼' : '');
+            var changeClass = isUp ? 'up' : (isDown ? 'down' : '');
+
+            // 更新信息行的值
+            var infoValues = card.querySelectorAll('.info-item .info-value');
+            if (infoValues.length >= 4) {
+                infoValues[0].textContent = dwjz > 0 ? dwjz.toFixed(4) : '--';
+                infoValues[1].textContent = gsz > 0 ? gsz.toFixed(4) : '--';
+
+                // 涨跌幅
+                infoValues[2].className = 'info-value ' + changeClass;
+                infoValues[2].innerHTML = '<span class="arrow">' + arrow + '</span>' +
+                    (gszzl !== 0 ? Math.abs(gszzl).toFixed(2) + '%' : '0.00%');
+
+                // 更新时间
+                infoValues[3].textContent = data.gztime || '--';
+            }
+
+            // 追加走势图数据点
+            if (!isNaN(gsz) && gsz > 0) {
+                if (!fundDataPoints[code]) fundDataPoints[code] = [];
+                var now = new Date();
+                var timeStr = String(now.getHours()).padStart(2, '0') + ':' +
+                              String(now.getMinutes()).padStart(2, '0');
+
+                // 避免同一分钟重复添加
+                var lastPt = fundDataPoints[code][fundDataPoints[code].length - 1];
+                if (!lastPt || lastPt.time !== timeStr) {
+                    fundDataPoints[code].push({ time: timeStr, value: gsz });
+                    while (fundDataPoints[code].length > CONFIG.MAX_DATA_POINTS) {
+                        fundDataPoints[code].shift();
+                    }
+                    appendChartPoint(code, timeStr, gsz);
+                    saveToStorage(CONFIG.STORAGE_KEYS.DATA_POINTS, fundDataPoints);
+                }
+            }
+        }
+
+        // ================================================================
+        // 主题切换
+        // ================================================================
+        function setTheme(theme) {
+            DOM.html.setAttribute('data-theme', theme);
+            saveToStorage(CONFIG.STORAGE_KEYS.THEME, theme);
+
+            // 更新主题按钮文字
+            if (theme === 'light') {
+                DOM.themeBtn.textContent = '◑';
+                DOM.themeBtn.title = '暗色模式';
+            } else {
+                DOM.themeBtn.textContent = '◐';
+                DOM.themeBtn.title = '亮色模式';
+            }
+
+            // 刷新所有图表配色
+            refreshAllCharts();
+        }
+
+        function toggleTheme() {
+            var current = DOM.html.getAttribute('data-theme');
+            setTheme(current === 'light' ? 'dark' : 'light');
+        }
+
+        function refreshAllCharts() {
+            for (var code in chartInstances) {
+                if (chartInstances.hasOwnProperty(code)) {
+                    initChart(code);
+                }
+            }
+        }
+
+        // ================================================================
+        // 摸鱼模式 —— 一键隐藏所有走势图
+        // ================================================================
+        function setStealthMode(active) {
+            stealthMode = active;
+            if (active) {
+                DOM.cardsContainer.classList.add('stealth-active');
+                DOM.stealthBtn.classList.add('active');
+                DOM.stealthBtn.textContent = '◉';
+                DOM.stealthBtn.title = '退出摸鱼模式';
+            } else {
+                DOM.cardsContainer.classList.remove('stealth-active');
+                DOM.stealthBtn.classList.remove('active');
+                DOM.stealthBtn.textContent = '◎';
+                DOM.stealthBtn.title = '摸鱼模式';
+
+                // 恢复后 resize 被 collpase 隐藏的展开图表
+                requestAnimationFrame(function() {
+                    for (var code in chartInstances) {
+                        if (chartInstances.hasOwnProperty(code) && !collapsedSet.has(code)) {
+                            chartInstances[code].resize();
+                        }
+                    }
+                });
+            }
+            saveToStorage(CONFIG.STORAGE_KEYS.STEALTH, active);
+        }
+
+        function toggleStealth() {
+            setStealthMode(!stealthMode);
+        }
+
+        // ================================================================
+        // HTML 转义
+        // ================================================================
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ================================================================
+        // 键盘快捷键
+        // ================================================================
+        function setupKeyboard() {
+            document.addEventListener('keydown', function(e) {
+                // Ctrl/Cmd + H: 切换摸鱼模式
+                if ((e.ctrlKey || e.metaKey) && e.key === 'h') {
+                    e.preventDefault();
+                    toggleStealth();
+                }
+            });
+        }
+
+        // ================================================================
+        // 页面初始化
+        // ================================================================
+        function init() {
+            // 1. 加载主题（默认 dark）
+            var savedTheme = loadFromStorage(CONFIG.STORAGE_KEYS.THEME, 'dark');
+            setTheme(savedTheme);
+
+            // 2. 加载摸鱼模式状态
+            stealthMode = loadFromStorage(CONFIG.STORAGE_KEYS.STEALTH, false);
+            if (stealthMode) {
+                DOM.cardsContainer.classList.add('stealth-active');
+                DOM.stealthBtn.classList.add('active');
+                DOM.stealthBtn.textContent = '◉';
+                DOM.stealthBtn.title = '退出摸鱼模式';
+            }
+
+            // 3. 加载折叠状态
+            var savedCollapsed = loadFromStorage(CONFIG.STORAGE_KEYS.COLLAPSED, []);
+            collapsedSet = new Set(savedCollapsed);
+
+            // 4. 加载估值点数据
+            fundDataPoints = loadFromStorage(CONFIG.STORAGE_KEYS.DATA_POINTS, {});
+
+            // 5. 加载活跃基金列表
+            activeFunds = loadFromStorage(CONFIG.STORAGE_KEYS.ACTIVE_FUNDS, []);
+            activeFundsSet = new Set(activeFunds);
+
+            // 6. 渲染历史标签
+            renderHistoryTags();
+
+            // 7. 恢复卡片
+            if (activeFunds.length > 0) {
+                // 先隐藏空状态
+                updateEmptyState();
+                // 逐张恢复（不需要重新请求接口，先展示缓存数据）
+                restoreCards();
+            }
+
+            // 8. 绑定事件
+            DOM.addBtn.addEventListener('click', function() {
+                addFund(DOM.searchInput.value);
+                DOM.searchInput.value = '';
+                DOM.searchInput.focus();
+            });
+
+            DOM.searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    addFund(DOM.searchInput.value);
+                    DOM.searchInput.value = '';
+                }
+            });
+
+            DOM.themeBtn.addEventListener('click', toggleTheme);
+            DOM.stealthBtn.addEventListener('click', toggleStealth);
+
+            // 键盘快捷键
+            setupKeyboard();
+
+            // 9. 窗口 resize 时刷新所有展开的图表
+            var resizeTimer;
+            window.addEventListener('resize', function() {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(function() {
+                    for (var code in chartInstances) {
+                        if (chartInstances.hasOwnProperty(code) && !collapsedSet.has(code)) {
+                            chartInstances[code].resize();
+                        }
+                    }
+                }, 200);
+            });
+
+            console.log('[FundViewer] 初始化完成，暗黑主题已就绪');
+        }
+
+        /**
+         * 恢复卡片 —— 页面刷新时重新渲染活跃基金
+         * 如果缓存中有数据则直接使用，否则重新请求
+         */
+        function restoreCards() {
+            if (activeFunds.length === 0) return;
+
+            var restoreCount = activeFunds.length;
+            var loadedCount = 0;
+
+            for (var i = 0; i < activeFunds.length; i++) {
+                (function(code) {
+                    // 先尝试从缓存恢复
+                    if (fundDataCache[code]) {
+                        createFundCard(code, fundDataCache[code]);
+                        loadedCount++;
+                        checkAllRestored(restoreCount, loadedCount);
+                    } else {
+                        // 没有缓存，重新请求
+                        fetchFund(code).then(function(data) {
+                            fundDataCache[code] = data;
+                            createFundCard(code, data);
+                            // 添加到估值点
+                            var now = new Date();
+                            var timeStr = String(now.getHours()).padStart(2, '0') + ':' +
+                                          String(now.getMinutes()).padStart(2, '0');
+                            var gsz = parseFloat(data.gsz);
+                            if (!isNaN(gsz) && gsz > 0) {
+                                if (!fundDataPoints[code] || fundDataPoints[code].length === 0) {
+                                    if (!fundDataPoints[code]) fundDataPoints[code] = [];
+                                    fundDataPoints[code].push({ time: timeStr, value: gsz });
+                                    saveToStorage(CONFIG.STORAGE_KEYS.DATA_POINTS, fundDataPoints);
+                                }
+                            }
+                            loadedCount++;
+                            checkAllRestored(restoreCount, loadedCount);
+                        }).catch(function() {
+                            // 请求失败也计入（防止阻塞启动轮询）
+                            loadedCount++;
+                            checkAllRestored(restoreCount, loadedCount);
+                        });
+                    }
+                })(activeFunds[i]);
+            }
+        }
+
+        function checkAllRestored(total, loaded) {
+            if (loaded >= total) {
+                updateEmptyState();
+                startPolling();
+            }
+        }
+
+        // ================================================================
+        // 启动应用
+        // ================================================================
+        document.addEventListener('DOMContentLoaded', function() {
+            // 确保 ECharts 已加载
+            if (typeof echarts === 'undefined') {
+                console.warn('[FundViewer] ECharts 尚未加载，等待中...');
+                var checkInterval = setInterval(function() {
+                    if (typeof echarts !== 'undefined') {
+                        clearInterval(checkInterval);
+                        init();
+                    }
+                }, 100);
+                // 15秒超时
+                setTimeout(function() {
+                    clearInterval(checkInterval);
+                    if (typeof echarts === 'undefined') {
+                        console.error('[FundViewer] ECharts 加载失败，图表功能不可用');
+                    }
+                    init();
+                }, 15000);
+            } else {
+                init();
+            }
+        });
+
+    })();
+    // @AI-END
+    </script>
+</body>
+</html>
